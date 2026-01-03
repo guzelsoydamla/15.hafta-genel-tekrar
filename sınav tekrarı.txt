@@ -1,0 +1,99 @@
+Normalleştirme 
+=> Tbloları oluştururken belli karışıklıkları önlemek için kullandığımız kurallardır
+1NF = Atomik yapıda olması (columnlara 1tane değer girilmesi)
+NF: Normal olmayan form
+1NF: Bütün alan değerleri atomik ise R 1NF’de
+2NF: R 1NF’de ise ve anahtar olmayan tüm nitelikler anahtara tam bağımlı ise R 2NF’de
+3NF: R 2NF’de ise ve anahtar olmayan tüm nitelikler anahtara geçişsiz bağımlı ise R 3NF’de
+BCNF: Her belirleyici bir aday anahtar ise R BCNF’de
+
+	Belirleyici: Başka bir niteliğin tam işlevsel bağımlı olduğu nitelik
+--------------------------------------------------------------------------------------------------------------------------------------------
+
+Hareket( transaction ) kavramı
+
+Hareket (transaction) veri tabanındaki verilere erişen ve veriler üzerinde çoğunlukla değişiklik yapan bir program kesimidir. 
+Tüm yapılan işlemler olarak geçer
+Hareketin sınırlarını belirle
+
+     Begin transaction ve End transaction devinilen ile belirlendiği varsayılacaktır
+
+Hareketlerin taşıması gereken özellikler sırasıyla 
+1-bölünmezlik(Atomicity) = hareketi oluşturan uygulama açısından bölünmemesidir. ya tümü olcak yad atümü olmiycak.
+2-tutarlılık(consistency) = bir tutarlı durumdan başka tutarlı duruma geçişi sağlar.
+3-ayrılma(isolation) = birden çok hareket aynı anda yapılığında hareketlerin birbirinden bağımsız olarak uygulanmasını sağlar.
+4-kalıcılık(duability) = Hareket tamamlandıktan sonra hareket tarafından yapılan değişikliklerin kalıcılığı sağlanmalı. 
+                         Özellikle arıza durumlarına karşı veriler silinmemeli, yok olmamalı ve güvencesi olmalı.
+
+
+Abort(iptal ettin) = başarısız olduğu zaman kullanılır 
+Çalışır (active)= Başlangıç durumudur. Hareket, işletimi devam ettiği sürece bu durumda kalınır.
+Kısmen işletildi (partially committed) = Hareketin son komutu da uygulandıktan sonraki durum.
+Başarısız oldu (failed) = Hareketin normal uygulanmasının sürdürülemeyeceği anlaşıldığındaki durum
+İşletildi (terminated) = Hareket uygulanması başarıyla sonuçlandıktan sonraki durum.	
+Sonlandı (terminated) = Hareket başarıyla tamamlandıktan, ya da yarım kalan hareketin etkileri geriye alındıktan sonraki durum.
+
+
+Eğer bir hareketin uygulanması tamamlanmadan durdurulursa(başka bir deyişle hareket abort edilirse), 
+bölünmezlik özelliğinin sağlanması için hareketin geri alınması (başka bir deyişle roll back edilmesi) gerekir. 
+
+
+Zincirleme Kurtarma Gerektiren ( cascading rollback) = Bir sürü işlem yapmışızdır birbirlerine bağlılardır yani bu durumlarda hata verilince kurtarma yapmaya çalışılmasıdır
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+use bawary_sut                               
+go
+SELECT alinan_sut.musteri_kodu,sut_tutar,urun_tutar                                        
+FROM verilen_urun
+INNER JOIN alinan_sut                                       --İnner Join yapma işlemi             
+ON verilen_urun.musteri_kodu=alinan_sut.musteri_kodu;
+
+GO
+
+use bawary_sut
+go
+SELECT para.musteri_kodu,verilen_para,urun_tutar
+FROM verilen_urun
+INNER JOIN para                                           --öRNEK İNNER JOİN
+ON verilen_urun.musteri_kodu = para.musteri_kodu;
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+SELECT para.musteri_kodu,SUM(urun_tutar),SUM(verilen_urun)
+FROM para
+INNER JOIN verilen_urun
+ON verilen_urun.musteri_kodu = para.musteri_kodu          --toplamını gruplandırma ve sınıflandırma yapma
+group by para.musteri_kodu
+order by sum(verilen_para) desc;  --desc = büyükten küçüğe sıralar hiçbir şey yoksa küçükten büyüğe sıralar 
+---------------------------------------------------------------------------------------------------------------------------------------------------
+
+create procedure sıralamaYap 
+as
+begin
+SELECT para.musteri_kodu,SUM(urun_tutar),SUM(verilen_urun)        --stored procedure yapma işlemi (parametresiz)
+FROM para
+INNER JOIN verilen_urun
+ON verilen_urun.musteri_kodu = para.musteri_kodu
+group by para.musteri_kodu
+order by sum(verilen_para) desc;
+end 
+
+exec sıralamaYap --çalıştırması bu şekil yapılıyor
+--------------------------------------------------------------------------------------------------------------------------------------------------
+
+create procedure hizala2
+@musteriKodu int
+As
+Begin
+SELECT para.musteri_kodu,SUM(urun_tutar),SUM(verilen_para)
+FROM para
+INNER JOIN verilen_urun                                        --Parametreli stored procedure
+ON verilen_urun.musteri_kodu = para.musteri_kodu
+where para.musteri_kodu = @musteriKodu
+group by para.musteri_kodu
+order by sum(verilen_para) desc;
+End
+
+exec hizala2 502 -- çalıştırması
+----------------------------------------------------------------------------------------------------------------------------------------------------
+
+
